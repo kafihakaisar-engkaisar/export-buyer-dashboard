@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GlobalTrade Export — Buyer Discovery & Outreach Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+
+  <!-- Top Navbar -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-bold text-lg">
+          GT
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">GlobalTrade Buyer Discovery</h1>
+          <p class="text-xs text-slate-500">Export Lead Extraction, Validation & B2B Outreach</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <button onclick="exportCSV()" class="px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 transition">
+          Export CSV
+        </button>
+        <button onclick="openAddModal()" class="px-3.5 py-2 text-xs sm:text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition shadow-sm">
+          + Add Buyer
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden max-w-sm px-4 py-3 rounded-lg shadow-lg text-sm font-medium text-white transition-all"></div>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- KPI Cards -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+        <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Total Prospects</p>
+        <p id="kpiTotal" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+        <p class="text-xs text-emerald-600 mt-1">Multi-source buyer database</p>
+      </div>
+      <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+        <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Valid Emails</p>
+        <p id="kpiValid" class="text-2xl font-bold text-emerald-600 mt-1">0</p>
+        <p id="kpiInvalidText" class="text-xs text-slate-500 mt-1">0 invalid filtered</p>
+      </div>
+      <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+        <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">AI Classified B2B</p>
+        <p id="kpiB2B" class="text-2xl font-bold text-indigo-600 mt-1">0</p>
+        <p class="text-xs text-slate-500 mt-1">Importers, Showrooms & Retailers</p>
+      </div>
+      <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+        <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Outreach Sent</p>
+        <p id="kpiSent" class="text-2xl font-bold text-amber-600 mt-1">0</p>
+        <p class="text-xs text-slate-500 mt-1">With product deck attached</p>
+      </div>
+    </section>
+
+    <!-- Narrow-Down Discovery & Filter Bar -->
+    <section class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-semibold text-slate-900">Buyer Discovery & Narrow-Down Filters</h2>
+          <p class="text-xs text-slate-500">Filter by product niche, Country → State → City, or discovery source</p>
+        </div>
+        <button onclick="resetFilters()" class="text-xs font-medium text-indigo-600 hover:underline self-start sm:self-auto">
+          Reset Filters
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+        <input id="searchInput" type="text" placeholder="Search company, buyer, product..." oninput="renderTable()"
+          class="lg:col-span-2 px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+
+        <select id="categoryFilter" onchange="renderTable()"
+          class="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <option value="">All Products</option>
+          <option value="Singing Bowls">Singing Bowls</option>
+          <option value="Home Decor">Home Decor</option>
+          <option value="Artisan Lamps">Artisan Lamps</option>
+          <option value="Wellness & Handicrafts">Wellness & Handicrafts</option>
+        </select>
+
+        <select id="regionFilter" onchange="renderTable()"
+          class="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <option value="">All Locations (USA)</option>
+          <option value="Houston, TX">USA → Texas → Houston</option>
+          <option value="Austin, TX">USA → Texas → Austin</option>
+          <option value="Los Angeles, CA">USA → California → LA</option>
+          <option value="New York, NY">USA → New York → NYC</option>
+        </select>
+
+        <select id="sourceFilter" onchange="renderTable()"
+          class="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <option value="">All Sources</option>
+          <option value="LinkedIn">LinkedIn</option>
+          <option value="Google Maps">Google Maps</option>
+          <option value="Trade Directory">Trade Directory</option>
+          <option value="ImportYeti">ImportYeti</option>
+          <option value="Manual">Manual Entry</option>
+        </select>
+
+        <select id="typeFilter" onchange="renderTable()"
+          class="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <option value="">All Buyer Types</option>
+          <option value="B2B">B2B (Business)</option>
+          <option value="Individual">Individual</option>
+        </select>
+      </div>
+    </section>
+
+    <!-- Main Grid: Buyer Table + Outreach Activity Log -->
+    <section class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+
+      <!-- Buyer Database Table -->
+      <div class="lg:col-span-3 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+          <h3 class="text-sm font-semibold text-slate-900">Extracted Buyer Database</h3>
+          <span id="resultCount" class="text-xs text-slate-500">Showing 0 leads</span>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
+                <th class="py-3 px-4">Company & Contact</th>
+                <th class="py-3 px-4">Product & Location</th>
+                <th class="py-3 px-4">Email & Phone</th>
+                <th class="py-3 px-4">AI Segment</th>
+                <th class="py-3 px-4">Outreach</th>
+                <th class="py-3 px-4 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="buyerTableBody" class="divide-y divide-slate-200 text-sm">
+              <!-- Populated via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Recent Outreach Log -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 flex flex-col justify-between">
+        <div>
+          <h3 class="text-sm font-semibold text-slate-900">Outreach & Validation Log</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Live tracking to prevent duplicate pitches</p>
+          <ul id="activityLog" class="mt-4 space-y-3 text-xs">
+            <!-- Populated via JS -->
+          </ul>
+        </div>
+        <div class="mt-6 pt-4 border-t border-slate-100 text-xs text-slate-500">
+          <p class="font-medium text-slate-700">Deliverability Guard:</p>
+          <p class="mt-1">Invalid emails and duplicate domains are automatically flagged before outreach.</p>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- Add Buyer Modal -->
+  <div id="addModal" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center z-40 p-4">
+    <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Add Extracted Buyer Lead</h3>
+        <button onclick="closeAddModal()" class="text-slate-400 hover:text-slate-600 text-lg">&times;</button>
+      </div>
+
+      <form id="addBuyerForm" onsubmit="handleAddBuyer(event)" class="space-y-3 text-sm">
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Company / Showroom Name *</label>
+          <input id="newCompany" required type="text" placeholder="e.g., Zen Lotus Imports"
+            class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Contact Name *</label>
+            <input id="newContact" required type="text" placeholder="e.g., Sarah Miller"
+              class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Role / Title</label>
+            <input id="newRole" type="text" placeholder="e.g., Purchase Manager"
+              class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Email ID *</label>
+            <input id="newEmail" required type="text" placeholder="buyer@company.com"
+              class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Phone Number</label>
+            <input id="newPhone" type="text" placeholder="+1 (713) 555-0192"
+              class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Product Interest</label>
+            <select id="newCategory" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">
+              <option value="Singing Bowls">Singing Bowls</option>
+              <option value="Home Decor">Home Decor</option>
+              <option value="Artisan Lamps">Artisan Lamps</option>
+              <option value="Wellness & Handicrafts">Wellness & Handicrafts</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">City, State (USA)</label>
+            <select id="newLocation" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">
+              <option value="Houston, TX">Houston, TX</option>
+              <option value="Austin, TX">Austin, TX</option>
+              <option value="Los Angeles, CA">Los Angeles, CA</option>
+              <option value="New York, NY">New York, NY</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Discovery Source</label>
+            <select id="newSource" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">
+              <option value="LinkedIn">LinkedIn</option>
+              <option value="Google Maps">Google Maps</option>
+              <option value="Trade Directory">Trade Directory</option>
+              <option value="ImportYeti">ImportYeti</option>
+              <option value="Manual">Manual</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">AI Classification</label>
+            <select id="newType" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">
+              <option value="B2B">B2B (Business)</option>
+              <option value="Individual">Individual</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeAddModal()" class="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+          <button type="submit" class="px-4 py-2 bg-indigo-600 text-white font-medium rounded-lg hover:bg-indigo-700">Save Lead</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Email Outreach Composer Modal -->
+  <div id="emailModal" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center z-40 p-4">
+    <div class="bg-white rounded-xl max-w-lg w-full p-6 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">B2B Export Pitch Composer</h3>
+          <p id="emailRecipientInfo" class="text-xs text-slate-500">To: buyer@example.com</p>
+        </div>
+        <button onclick="closeEmailModal()" class="text-slate-400 hover:text-slate-600 text-lg">&times;</button>
+      </div>
+
+      <div class="space-y-3 text-sm">
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Subject Line</label>
+          <input id="emailSubject" type="text"
+            class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Personalized Message</label>
+          <textarea id="emailBody" rows="5"
+            class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none"></textarea>
+        </div>
+        <div class="p-3 bg-indigo-50 border border-indigo-100 rounded-lg flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 text-xs font-bold bg-indigo-600 text-white rounded">PDF</span>
+            <span class="text-xs font-medium text-indigo-900">Export_Catalog_&_Pricing_2026.pdf</span>
+          </div>
+          <span class="text-xs text-indigo-600 font-medium">Attached</span>
+        </div>
+      </div>
+
+      <div class="pt-2 flex justify-end gap-2">
+        <button type="button" onclick="closeEmailModal()" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+        <button type="button" onclick="sendOutreachEmail()" class="px-4 py-2 text-sm bg-indigo-600 text-white font-medium rounded-lg hover:bg-indigo-700">
+          Send Outreach & Log
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Initial Mock Buyer Data aligned with video workflow
+    let buyers = [
+      {
+        id: 1,
+        company: "Sacred Sound & Wellness",
+        contact: "David Reynolds",
+        role: "Purchasing Manager",
+        email: "david@sacredsoundus.com",
+        phone: "+1 (713) 482-9104",
+        category: "Singing Bowls",
+        location: "Houston, TX",
+        source: "LinkedIn",
+        type: "B2B",
+        validEmail: true,
+        status: "Sent"
+      },
+      {
+        id: 2,
+        company: "Lone Star Home Decor Showroom",
+        contact: "Elena Carter",
+        role: "Senior Buyer",
+        email: "buying@lonestardecor.com",
+        phone: "+1 (713) 559-2310",
+        category: "Home Decor",
+        location: "Houston, TX",
+        source: "Google Maps",
+        type: "B2B",
+        validEmail: true,
+        status: "Pending"
+      },
+      {
+        id: 3,
+        company: "Austin Aura & Spa Supply",
+        contact: "Marcus Vance",
+        role: "Owner",
+        email: "marcus@austinauraspa.com",
+        phone: "+1 (512) 304-8821",
+        category: "Singing Bowls",
+        location: "Austin, TX",
+        source: "ImportYeti",
+        type: "B2B",
+        validEmail: true,
+        status: "Pending"
+      },
+      {
+        id: 4,
+        company: "Pacific Artisan Lighting",
+        contact: "Chloe Bennett",
+        role: "Import Coordinator",
+        email: "chloe@pacificlamps.co",
+        phone: "+1 (213) 749-1180",
+        category: "Artisan Lamps",
+        location: "Los Angeles, CA",
+        source: "Trade Directory",
+        type: "B2B",
+        validEmail: true,
+        status: "Sent"
+      },
+      {
+        id: 5,
+        company: "Hudson Heritage Interiors",
+        contact: "Liam Brooks",
+        role: "Retail Collector",
+        email: "liam.brooks@@invalid-mail",
+        phone: "+1 (212) 619-4402",
+        category: "Home Decor",
+        location: "New York, NY",
+        source: "Google Maps",
+        type: "Individual",
+        validEmail: false,
+        status: "Blocked"
+      },
+      {
+        id: 6,
+        company: "Harmony Mindful Living",
+        contact: "Priya Nair",
+        role: "Founder & Buyer",
+        email: "sourcing@harmonymindful.com",
+        phone: "+1 (512) 890-3341",
+        category: "Wellness & Handicrafts",
+        location: "Austin, TX",
+        source: "LinkedIn",
+        type: "B2B",
+        validEmail: true,
+        status: "Pending"
+      }
+    ];
+
+    let logs = [
+      "Sent catalog pitch to Sacred Sound & Wellness (Houston, TX)",
+      "Blocked invalid email format for Hudson Heritage Interiors",
+      "AI Classified 5 leads as B2B Importers/Showrooms"
+    ];
+
+    let activeEmailBuyerId = null;
+
+    function isValidEmailFormat(email) {
+      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    }
+
+    function showToast(message, isError = false) {
+      const toast = document.getElementById("toast");
+      toast.textContent = message;
+      toast.className = `fixed bottom-5 right-5 z-50 max-w-sm px-4 py-3 rounded-lg shadow-lg text-sm font-medium text-white ${
+        isError ? "bg-rose-600" : "bg-emerald-600"
+      }`;
+      toast.classList.remove("hidden");
+      setTimeout(() => toast.classList.add("hidden"), 3200);
+    }
+
+    function updateKPIs() {
+      const total = buyers.length;
+      const valid = buyers.filter(b => b.validEmail).length;
+      const invalid = total - valid;
+      const b2b = buyers.filter(b => b.type === "B2B").length;
+      const sent = buyers.filter(b => b.status === "Sent").length;
+
+      document.getElementById("kpiTotal").textContent = total;
+      document.getElementById("kpiValid").textContent = valid;
+      document.getElementById("kpiInvalidText").textContent = `${invalid} invalid flagged`;
+      document.getElementById("kpiB2B").textContent = b2b;
+      document.getElementById("kpiSent").textContent = sent;
+    }
+
+    function renderLogs() {
+      const logList = document.getElementById("activityLog");
+      logList.innerHTML = logs.slice(0, 6).map(item => `
+        <li class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 leading-relaxed">
+          ${item}
+        </li>
+      `).join("");
+    }
+
+    function getFilteredBuyers() {
+      const query = document.getElementById("searchInput").value.toLowerCase().trim();
+      const cat = document.getElementById("categoryFilter").value;
+      const reg = document.getElementById("regionFilter").value;
+      const src = document.getElementById("sourceFilter").value;
+      const typ = document.getElementById("typeFilter").value;
+
+      return buyers.filter(b => {
+        const matchesQuery =
+          !query ||
+          b.company.toLowerCase().includes(query) ||
+          b.contact.toLowerCase().includes(query) ||
+          b.category.toLowerCase().includes(query) ||
+          b.email.toLowerCase().includes(query);
+        const matchesCat = !cat || b.category === cat;
+        const matchesReg = !reg || b.location === reg;
+        const matchesSrc = !src || b.source === src;
+        const matchesTyp = !typ || b.type === typ;
+        return matchesQuery && matchesCat && matchesReg && matchesSrc && matchesTyp;
+      });
+    }
+
+    function renderTable() {
+      const filtered = getFilteredBuyers();
+      const tbody = document.getElementById("buyerTableBody");
+      document.getElementById("resultCount").textContent = `Showing ${filtered.length} of ${buyers.length} leads`;
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="6" class="py-8 text-center text-slate-500 text-sm">
+              No buyer records match the current filters.
+            </td>
+          </tr>`;
+        updateKPIs();
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(b => {
+        const emailBadge = b.validEmail
+          ? `<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">Valid</span>`
+          : `<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200">Invalid</span>`;
+
+        const typeBadge = b.type === "B2B"
+          ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700">B2B Buyer</span>`
+          : `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700">Individual</span>`;
+
+        let statusBadge = `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700">Pending</span>`;
+        if (b.status === "Sent") {
+          statusBadge = `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700">Sent</span>`;
+        } else if (!b.validEmail) {
+          statusBadge = `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-rose-50 text-rose-700">Skipped</span>`;
+        }
+
+        const actionBtn = !b.validEmail
+          ? `<span class="text-xs text-slate-400">Fix Email</span>`
+          : b.status === "Sent"
+          ? `<button onclick="openEmailModal(${b.id})" class="text-xs font-medium text-slate-600 hover:text-indigo-600">Follow-up</button>`
+          : `<button onclick="openEmailModal(${b.id})" class="px-3 py-1.5 text-xs font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-700 transition">Send Pitch</button>`;
+
+        return `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="py-3.5 px-4">
+              <div class="font-semibold text-slate-900">${b.company}</div>
+              <div class="text-xs text-slate-500">${b.contact} • ${b.role}</div>
+              <span class="inline-block mt-1 text-[11px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">${b.source}</span>
+            </td>
+            <td class="py-3.5 px-4">
+              <div class="font-medium text-slate-800">${b.category}</div>
+              <div class="text-xs text-slate-500">${b.location}, USA</div>
+            </td>
+            <td class="py-3.5 px-4">
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs text-slate-800">${b.email}</span>
+                ${emailBadge}
+              </div>
+              <div class="text-xs text-slate-500 mt-1">${b.phone}</div>
+            </td>
+            <td class="py-3.5 px-4">${typeBadge}</td>
+            <td class="py-3.5 px-4">${statusBadge}</td>
+            <td class="py-3.5 px-4 text-right">${actionBtn}</td>
+          </tr>
+        `;
+      }).join("");
+
+      updateKPIs();
+    }
+
+    function resetFilters() {
+      document.getElementById("searchInput").value = "";
+      document.getElementById("categoryFilter").value = "";
+      document.getElementById("regionFilter").value = "";
+      document.getElementById("sourceFilter").value = "";
+      document.getElementById("typeFilter").value = "";
+      renderTable();
+    }
+
+    function openAddModal() {
+      document.getElementById("addModal").classList.remove("hidden");
+      document.getElementById("addModal").classList.add("flex");
+    }
+
+    function closeAddModal() {
+      document.getElementById("addModal").classList.add("hidden");
+      document.getElementById("addModal").classList.remove("flex");
+      document.getElementById("addBuyerForm").reset();
+    }
+
+    function handleAddBuyer(e) {
+      e.preventDefault();
+      const company = document.getElementById("newCompany").value.trim();
+      const contact = document.getElementById("newContact").value.trim();
+      const role = document.getElementById("newRole").value.trim() || "Buyer";
+      const email = document.getElementById("newEmail").value.trim().toLowerCase();
+      const phone = document.getElementById("newPhone").value.trim() || "N/A";
+      const category = document.getElementById("newCategory").value;
+      const location = document.getElementById("newLocation").value;
+      const source = document.getElementById("newSource").value;
+      const type = document.getElementById("newType").value;
+
+      // Duplicate Prevention Check
+      const isDuplicate = buyers.some(
+        b => b.email.toLowerCase() === email || b.company.toLowerCase() === company.toLowerCase()
+      );
+      if (isDuplicate) {
+        showToast("Duplicate prevented: Buyer email or company already exists!", true);
+        return;
+      }
+
+      const validEmail = isValidEmailFormat(email);
+      buyers.unshift({
+        id: Date.now(),
+        company,
+        contact,
+        role,
+        email,
+        phone,
+        category,
+        location,
+        source,
+        type,
+        validEmail,
+        status: validEmail ? "Pending" : "Blocked"
+      });
+
+      logs.unshift(
+        validEmail
+          ? `Added & verified new ${type} lead: ${company} (${location})`
+          : `Added ${company} — flagged invalid email format`
+      );
+
+      closeAddModal();
+      renderTable();
+      renderLogs();
+      showToast(validEmail ? "New buyer added & verified!" : "Lead added with invalid email warning.", !validEmail);
+    }
+
+    function openEmailModal(id) {
+      const buyer = buyers.find(b => b.id === id);
+      if (!buyer) return;
+      activeEmailBuyerId = id;
+
+      document.getElementById("emailRecipientInfo").textContent = `To: ${buyer.contact} <${buyer.email}> (${buyer.company})`;
+      document.getElementById("emailSubject").value = `Wholesale Export Partnership: Handcrafted ${buyer.category} from India`;
+      document.getElementById("emailBody").value =
+`Hi ${buyer.contact},
+
+I came across ${buyer.company} in ${buyer.location} and admired your collection in ${buyer.category}. We specialize in exporting authentic, handcrafted ${buyer.category.toLowerCase()} directly from verified Indian manufacturers to US showrooms and wholesalers.
+
+I have attached our 2026 Export Product Catalog & Wholesale Price Sheet for your review. Would you be open to a brief call or sample dispatch this week?
+
+Best regards,
+Kafiha Kaisar
+Export Business Development`;
+
+      document.getElementById("emailModal").classList.remove("hidden");
+      document.getElementById("emailModal").classList.add("flex");
+    }
+
+    function closeEmailModal() {
+      document.getElementById("emailModal").classList.add("hidden");
+      document.getElementById("emailModal").classList.remove("flex");
+      activeEmailBuyerId = null;
+    }
+
+    function sendOutreachEmail() {
+      const buyer = buyers.find(b => b.id === activeEmailBuyerId);
+      if (!buyer) return;
+
+      buyer.status = "Sent";
+      logs.unshift(`Sent outreach + PDF catalog to ${buyer.company} (${buyer.email})`);
+      closeEmailModal();
+      renderTable();
+      renderLogs();
+      showToast(`Pitch sent to ${buyer.company}!`);
+    }
+
+    function exportCSV() {
+      const filtered = getFilteredBuyers();
+      const headers = ["Company", "Contact", "Role", "Email", "ValidEmail", "Phone", "Category", "Location", "Source", "Type", "Status"];
+      const rows = filtered.map(b => [
+        b.company, b.contact, b.role, b.email, b.validEmail, b.phone, b.category, b.location, b.source, b.type, b.status
+      ]);
+
+      const csvContent = "data:text/csv;charset=utf-8," +
+        [headers, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+
+      const link = document.createElement("a");
+      link.setAttribute("href", encodeURI(csvContent));
+      link.setAttribute("download", "export_buyer_leads.csv");
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      showToast("Exported filtered buyer database to CSV!");
+    }
+
+    // Initialize
+    renderTable();
+    renderLogs();
+  </script>
+</body>
+</html>
